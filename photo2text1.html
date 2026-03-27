@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<title>Fast Photo to Text & Text to Audio</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; line-height: 1.6; }
+  input, textarea, button { width: 100%; margin: 10px 0; padding: 10px; }
+  button { cursor: pointer; }
+  #textOutput { background: #f2f2f2; padding: 10px; min-height: 50px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+
+<h2>📷 Photo to Text (Bengali + English, Fast)</h2>
+<input type="file" id="imageInput" accept="image/*">
+<button onclick="convertImageFastBN()">Convert Image Fast</button>
+<p id="textOutput"></p>
+
+<h2>🔊 Text to Audio</h2>
+<textarea id="textInput" placeholder="Type or see extracted text here"></textarea>
+<button onclick="speakText()">Speak</button>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@2.1.5/dist/tesseract.min.js"></script>
+
+<script>
+// Step 1: Resize Image for Fast OCR
+function resizeImage(file, maxWidth = 800) {
+  return new Promise(resolve => {
+    const img = new Image();
+    const reader = new FileReader();
+    reader.onload = e => img.src = e.target.result;
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const scale = maxWidth / img.width;
+      canvas.width = maxWidth;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(blob => resolve(blob), 'image/jpeg', 0.8);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// Step 2: Fast OCR with Worker
+async function convertImageFastBN() {
+  const file = document.getElementById('imageInput').files[0];
+  if(!file) return alert("Please upload an image!");
+  document.getElementById('textOutput').innerText = "Processing...";
+
+  const resizedBlob = await resizeImage(file, 800);
+
+  const worker = Tesseract.createWorker({
+    logger: m => console.log(m)
+  });
+
+  await worker.load();
+  await worker.loadLanguage('ben+eng');
+  await worker.initialize('ben+eng');
+
+  const { data: { text } } = await worker.recognize(resizedBlob);
+  document.getElementById('textOutput').innerText = text.trim();
+  document.getElementById('textInput').value = text.trim();
+
+  await worker.terminate();
+}
+
+// Step 3: Text-to-Speech
+function speakText() {
+  const text = document.getElementById('textInput').value;
+  if(!text) return alert("Please enter some text!");
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'bn-BD'; // Bengali
+  speechSynthesis.speak(utterance);
+}
+</script>
+
+</body>
+</html>
